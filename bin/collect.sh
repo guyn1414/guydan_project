@@ -14,8 +14,8 @@ if [ -e "$OUTPUT" ]; then
     exit 1
 fi
 
-TEMP_DIR=$(mktemp -d "raw/$DATE/.collect.XXXXXX")
-trap 'rm -r "$TEMP_DIR"' EXIT
+mkdir -p .tmp
+TEMP_DIR=$(mktemp -d ".tmp/collect.XXXXXX")
 
 curl -fsS --max-time 30 \
 'https://api.tfl.gov.uk/Occupancy/BikePoints/BikePoints_1,BikePoints_2' \
