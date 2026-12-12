@@ -5,8 +5,6 @@ cd "$(dirname "$0")/.."
 
 DATE=$(date -u +%Y-%m-%d)
 TIME=$(date -u +%H%M)
-
-mkdir -p "raw/$DATE"
 OUTPUT="raw/$DATE/$TIME.json"
 
 if [ -e "$OUTPUT" ]; then
@@ -16,22 +14,51 @@ fi
 
 mkdir -p .tmp
 TEMP_DIR=$(mktemp -d ".tmp/collect.XXXXXX")
+trap 'rm -r -- "$TEMP_DIR"' EXIT
 
-curl -fsS --max-time 30 \
+USER_AGENT="GuyDanProject/1.0 (Dan Inbar; dan.inbar@post.runi.ac.il; +https://github.com/guyn1414/guydan_project)"
+
+fetch_data() {
+    local url="$1"
+    local filename="$2"
+    local status
+
+    status=$(curl -sS -L \
+        --retry 3 \
+        --retry-delay 5 \
+        --max-time 60 \
+        --user-agent "$USER_AGENT" \
+        --output "$TEMP_DIR/$filename" \
+        --write-out '%{http_code}' \
+        "$url")
+
+    if [ "$status" != "200" ]; then
+        echo "HTTP error: $status" >&2
+        exit 1
+    fi
+
+    if [ ! -s "$TEMP_DIR/$filename" ] || \
+       ! jq -e . "$TEMP_DIR/$filename" > /dev/null; then
+        echo "Invalid or empty JSON: $filename" >&2
+        exit 1
+    fi
+}
+
+fetch_data \
 'https://api.tfl.gov.uk/Occupancy/BikePoints/BikePoints_1,BikePoints_2' \
-> "$TEMP_DIR/bikes.json"
+'bikes.json'
 
-curl -fsS --max-time 30 \
+fetch_data \
 'https://api.tfl.gov.uk/line/mode/tube/status' \
-> "$TEMP_DIR/tube.json"
+'tube.json'
 
-curl -fsS --max-time 30 \
+fetch_data \
 'https://api.open-meteo.com/v1/forecast?latitude=51.51&longitude=-0.13&current=temperature_2m,precipitation,wind_speed_10m' \
-> "$TEMP_DIR/weather.json"
+'weather.json'
 
-curl -fsS --max-time 30 \
+fetch_data \
 'https://api.tfl.gov.uk/Road/all/Status' \
-> "$TEMP_DIR/roads.json"
+'roads.json'
 
 jq -n \
 --slurpfile bikes "$TEMP_DIR/bikes.json" \
@@ -52,6 +79,7 @@ jq -e '
     (.weather.current | type == "object")
 ' "$TEMP_DIR/sample.json" > /dev/null
 
+mkdir -p "raw/$DATE"
 mv "$TEMP_DIR/sample.json" "$OUTPUT"
 
 echo "Saved: $OUTPUT"
