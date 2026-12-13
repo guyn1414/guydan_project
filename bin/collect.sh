@@ -16,7 +16,7 @@ mkdir -p .tmp
 TEMP_DIR=$(mktemp -d ".tmp/collect.XXXXXX")
 trap 'rm -r -- "$TEMP_DIR"' EXIT
 
-USER_AGENT="GuyDanProject/1.0 (Dan Inbar; dan.inbar@post.runi.ac.il; +https://github.com/guyn1414/guydan_project)"
+USER_AGENT="GuyDanProject/1.0 (Dan Inbar; dan.inbar@post.runi.ac.il; +https://github.com/guyn1414/guydan_project) curl"
 
 fetch_data() {
     local url="$1"
